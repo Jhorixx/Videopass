@@ -1,0 +1,316 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.ContentPasteGo
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VideoFile
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.ui.theme.BorderSubtle
+import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.EmeraldSafe
+import com.example.ui.theme.ObsidianBg
+import com.example.ui.theme.ShieldIndigo
+import com.example.ui.theme.SlateSurface
+import com.example.ui.theme.SlateSurfaceElevated
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+
+@Composable
+fun BrowserStartScreen(
+    onPasteAndGo: () -> Unit,
+    onOpenShieldSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .background(ObsidianBg),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        val isWide = maxWidth >= 600.dp
+
+        Column(
+            modifier = Modifier
+                .widthIn(max = 760.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+        ) {
+            // Hero card with bundled illustration and gradient scrim
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(if (isWide) 220.dp else 188.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .border(1.dp, BorderSubtle, RoundedCornerShape(20.dp)),
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_shield_hero),
+                    contentDescription = stringResource(R.string.cd_hero_banner),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    ObsidianBg.copy(alpha = 0.55f),
+                                    ObsidianBg.copy(alpha = 0.94f),
+                                ),
+                            ),
+                        ),
+                )
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(18.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(ShieldIndigo.copy(alpha = 0.7f))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(EmeraldSafe),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "SHIELD ARMED",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CyberCyan,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "StreamShield",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = TextPrimary,
+                    )
+                    Text(
+                        text = "Paste any streaming link above to browse with domain lock, ad filtering, and stream capture.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Primary actions row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Button(
+                    onClick = onPasteAndGo,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ElectricBlue,
+                        contentColor = TextPrimary,
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .testTag("home_paste_go_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ContentPasteGo,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Paste & Go",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onOpenShieldSettings,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .height(50.dp)
+                        .testTag("home_shield_config_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = null,
+                        tint = CyberCyan,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Filters",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = TextPrimary,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            Text(
+                text = "ACTIVE PROTECTION LAYERS",
+                style = MaterialTheme.typography.labelMedium,
+                color = CyberCyan,
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            val features = listOf(
+                Triple(
+                    Icons.Rounded.Lock,
+                    "Root Domain Lock",
+                    "Blocks off-domain main-frame redirects while allowing embedded <iframe> players.",
+                ),
+                Triple(
+                    Icons.Rounded.Block,
+                    "Pop-up & Scheme Guard",
+                    "Intercepts window.open pop-ups, intent:// traps, and known ad networks.",
+                ),
+                Triple(
+                    Icons.Rounded.Security,
+                    "Anti-Adblock Spoofer",
+                    "Spoofs ad-check globals, restores page scrolling, and strips invisible overlays.",
+                ),
+                Triple(
+                    Icons.Rounded.VideoFile,
+                    "Media Stream Sniffer",
+                    "Captures .mp4, .webm, .m3u8, and .mpd URLs for direct save or one-tap copy.",
+                ),
+            )
+
+            if (isWide) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    features.chunked(2).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            rowItems.forEach { (icon, title, desc) ->
+                                FeatureCard(
+                                    icon = icon,
+                                    title = title,
+                                    description = desc,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    features.forEach { (icon, title, desc) ->
+                        FeatureCard(
+                            icon = icon,
+                            title = title,
+                            description = desc,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeatureCard(
+    icon: ImageVector,
+    title: String,
+    description: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.border(1.dp, BorderSubtle, RoundedCornerShape(16.dp)),
+        color = SlateSurface,
+        shape = RoundedCornerShape(16.dp),
+        tonalElevation = 1.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(SlateSurfaceElevated),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = CyberCyan,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimary,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                )
+            }
+        }
+    }
+}

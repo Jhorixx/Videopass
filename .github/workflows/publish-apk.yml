@@ -1,0 +1,77 @@
+name: Publish Debug APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'apk-distribution/app-debug.apk'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-apk:
+    name: Validate and Publish Debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate prebuilt APK and checksum
+        id: validate
+        run: |
+          set -euo pipefail
+          APK_PATH="apk-distribution/app-debug.apk"
+          SHA_PATH="apk-distribution/app-debug.apk.sha256"
+
+          if [ ! -f "$APK_PATH" ] || [ ! -s "$APK_PATH" ]; then
+            echo "::error::Missing or empty APK at $APK_PATH"
+            exit 1
+          fi
+
+          if [ ! -f "$SHA_PATH" ]; then
+            echo "::error::Missing SHA-256 checksum file at $SHA_PATH"
+            exit 1
+          fi
+
+          (cd apk-distribution && sha256sum -c app-debug.apk.sha256)
+          unzip -tq "$APK_PATH"
+
+          APK_SIZE_BYTES=$(stat -c '%s' "$APK_PATH")
+          APK_SIZE_HUMAN=$(du -h "$APK_PATH" | cut -f1)
+          APK_SHA256=$(sha256sum "$APK_PATH" | awk '{print $1}')
+
+          echo "size_bytes=$APK_SIZE_BYTES" >> "$GITHUB_OUTPUT"
+          echo "size_human=$APK_SIZE_HUMAN" >> "$GITHUB_OUTPUT"
+          echo "sha256=$APK_SHA256" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release with prebuilt APK
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="debug-apk-build-${{ github.run_number }}-${{ github.run_attempt }}"
+          RELEASE_URL=$(gh release create "$TAG" "apk-distribution/app-debug.apk" \
+            --latest \
+            --title "Debug APK ($TAG)" \
+            --notes "Prebuilt debug APK published automatically. SHA-256: \`${{ steps.validate.outputs.sha256 }}\`")
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "release_url=$RELEASE_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Write job summary
+        run: |
+          {
+            echo "## Debug APK Release Published"
+            echo ""
+            echo "- **Release Tag:** \`${{ steps.release.outputs.tag }}\`"
+            echo "- **APK Size:** ${{ steps.validate.outputs.size_human }} (${{ steps.validate.outputs.size_bytes }} bytes)"
+            echo "- **SHA-256:** \`${{ steps.validate.outputs.sha256 }}\`"
+            echo "- **Release Page:** ${{ steps.release.outputs.release_url }}"
+            echo "- **Direct Latest Download URL:** https://github.com/${{ github.repository }}/releases/latest/download/app-debug.apk"
+          } >> "$GITHUB_STEP_SUMMARY"

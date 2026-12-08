@@ -1,0 +1,6 @@
+{
+  "name": "StreamShield",
+  "description": "Hardened ad-blocking streaming URL browser with anti-adblock bypass, domain locking, and media stream capture.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

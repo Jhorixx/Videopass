@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">StreamShield</string>
+    <string name="url_bar_hint">Paste streaming site URL…</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_forward">Navigate forward</string>
+    <string name="cd_reload">Reload page</string>
+    <string name="cd_paste_go">Paste from clipboard and go</string>
+    <string name="cd_clear_url">Clear address bar</string>
+    <string name="cd_media_streams">Detected media streams</string>
+    <string name="cd_shield_status">Shield protection status</string>
+    <string name="cd_home">Return to start screen</string>
+    <string name="cd_download_stream">Download video file</string>
+    <string name="cd_copy_stream">Copy stream URL</string>
+    <string name="cd_hero_banner">StreamShield protection illustration</string>
+</resources>
