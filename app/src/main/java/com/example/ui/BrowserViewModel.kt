@@ -12,6 +12,7 @@ import com.example.shield.BlockReason
 import com.example.shield.BlockedEvent
 import com.example.shield.CapturedStream
 import com.example.shield.DownloadState
+import com.example.shield.HlsVariant
 import com.example.shield.ShieldSettings
 import com.example.shield.StreamDownloader
 import com.example.shield.StreamFormat
@@ -22,6 +23,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+data class PendingHlsChoice(
+    val stream: CapturedStream,
+    val variants: List<HlsVariant>,
+)
 
 data class BrowserUiState(
     val urlInput: String = "",
@@ -38,6 +44,8 @@ data class BrowserUiState(
     val capturedStreams: List<CapturedStream> = emptyList(),
     val settings: ShieldSettings = ShieldSettings(),
     val downloadState: DownloadState = DownloadState(),
+    val isInspectingQualities: Boolean = false,
+    val pendingHlsChoice: PendingHlsChoice? = null,
     val snackbarMessage: String? = null,
 )
 
@@ -233,7 +241,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         val format = AdBlockEngine.detectStreamFormat(url, mimeType) ?: StreamFormat.GENERIC_VIDEO
         val stream = CapturedStream(url = url, format = format, sourceTag = "Browser download")
         addCapturedStream(url, format, "Browser download")
-        downloadStream(stream)
+        requestStreamDownload(stream)
     }
 
     private fun addCapturedStream(url: String, format: StreamFormat, sourceTag: String) {
@@ -249,6 +257,58 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                 current.copy(capturedStreams = listOf(stream) + current.capturedStreams)
             }
         }
+    }
+
+    fun requestStreamDownload(stream: CapturedStream) {
+        if (_uiState.value.downloadState.isDownloading || _uiState.value.isInspectingQualities) {
+            showMessage("A video task is already in progress")
+            return
+        }
+
+        if (stream.format != StreamFormat.M3U8) {
+            downloadStream(stream)
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isInspectingQualities = true) }
+            val result = downloader.inspectHlsVariants(
+                manifestUrl = stream.url,
+                refererUrl = _uiState.value.activeUrl,
+            )
+            result.fold(
+                onSuccess = { variants ->
+                    if (variants.size > 1) {
+                        _uiState.update {
+                            it.copy(
+                                isInspectingQualities = false,
+                                pendingHlsChoice = PendingHlsChoice(stream = stream, variants = variants),
+                            )
+                        }
+                    } else {
+                        _uiState.update { it.copy(isInspectingQualities = false) }
+                        val targetStream = variants.firstOrNull()?.let {
+                            stream.copy(url = it.url)
+                        } ?: stream
+                        downloadStream(targetStream)
+                    }
+                },
+                onFailure = {
+                    _uiState.update { it.copy(isInspectingQualities = false) }
+                    downloadStream(stream)
+                },
+            )
+        }
+    }
+
+    fun downloadSelectedVariant(variant: HlsVariant) {
+        val base = _uiState.value.pendingHlsChoice?.stream ?: return
+        _uiState.update { it.copy(pendingHlsChoice = null) }
+        downloadStream(base.copy(url = variant.url))
+    }
+
+    fun dismissQualityPicker() {
+        _uiState.update { it.copy(pendingHlsChoice = null) }
     }
 
     fun downloadStream(stream: CapturedStream) {

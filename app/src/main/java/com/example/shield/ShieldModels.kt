@@ -28,6 +28,31 @@ data class CapturedStream(
     val detectedAtMs: Long = System.currentTimeMillis(),
 )
 
+data class HlsVariant(
+    val url: String,
+    val resolution: String?,
+    val bandwidthBps: Long,
+    val isLowestSize: Boolean = false,
+) {
+    val displayTitle: String
+        get() = when {
+            !resolution.isNullOrBlank() && bandwidthBps > 0 ->
+                "$resolution • ${formatBitrate(bandwidthBps)}"
+            !resolution.isNullOrBlank() -> resolution
+            bandwidthBps > 0 -> formatBitrate(bandwidthBps)
+            else -> "Standard Quality"
+        }
+
+    private fun formatBitrate(bps: Long): String {
+        val kbps = bps / 1000L
+        return if (kbps >= 1000L) {
+            String.format(java.util.Locale.US, "%.1f Mbps", kbps / 1000.0)
+        } else {
+            "$kbps kbps"
+        }
+    }
+}
+
 enum class BlockReason(val label: String) {
     AD_NETWORK("Ad / Tracker"),
     POPUP_WINDOW("Pop-up Window"),

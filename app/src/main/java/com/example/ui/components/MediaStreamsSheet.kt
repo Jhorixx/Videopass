@@ -20,11 +20,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.OpenInBrowser
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.VideoFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -43,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.shield.CapturedStream
 import com.example.shield.DownloadState
+import com.example.shield.StreamFormat
 import com.example.ui.theme.BorderSubtle
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.ElectricBlue
@@ -59,8 +63,11 @@ import com.example.ui.theme.TextSecondary
 fun MediaStreamsSheet(
     streams: List<CapturedStream>,
     downloadState: DownloadState,
+    isInspectingQualities: Boolean,
     onDismiss: () -> Unit,
     onDownloadStream: (CapturedStream) -> Unit,
+    onOpenInBrowser: (CapturedStream) -> Unit,
+    onShareStream: (CapturedStream) -> Unit,
     onCopyStreamUrl: (CapturedStream) -> Unit,
     onClearStreams: () -> Unit,
 ) {
@@ -186,7 +193,7 @@ fun MediaStreamsSheet(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Play any video (MP4, WebM, MKV, MOV, HLS .m3u8, or DASH .mpd) on the page to capture and download it.",
+                            text = "Play any video (MP4, WebM, MKV, MOV, HLS .m3u8, or DASH .mpd) on the page to download, open in browser, or copy to FDM/ADM.",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary,
                         )
@@ -202,8 +209,10 @@ fun MediaStreamsSheet(
                     items(streams, key = { it.url }) { stream ->
                         StreamItemCard(
                             stream = stream,
-                            isDownloadBusy = downloadState.isDownloading,
+                            isDownloadBusy = downloadState.isDownloading || isInspectingQualities,
                             onDownload = { onDownloadStream(stream) },
+                            onOpenBrowser = { onOpenInBrowser(stream) },
+                            onShare = { onShareStream(stream) },
                             onCopy = { onCopyStreamUrl(stream) },
                         )
                     }
@@ -218,6 +227,8 @@ private fun StreamItemCard(
     stream: CapturedStream,
     isDownloadBusy: Boolean,
     onDownload: () -> Unit,
+    onOpenBrowser: () -> Unit,
+    onShare: () -> Unit,
     onCopy: () -> Unit,
 ) {
     Surface(
@@ -263,22 +274,51 @@ private fun StreamItemCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                OutlinedButton(
-                    onClick = onCopy,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.testTag("copy_stream_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ContentCopy,
-                        contentDescription = stringResource(R.string.cd_copy_stream),
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Copy")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onCopy,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .testTag("copy_stream_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ContentCopy,
+                            contentDescription = stringResource(R.string.cd_copy_stream),
+                            tint = TextSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    IconButton(
+                        onClick = onShare,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .testTag("share_stream_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = stringResource(R.string.cd_share_stream),
+                            tint = TextSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onOpenBrowser,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.testTag("open_browser_stream_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.OpenInBrowser,
+                            contentDescription = stringResource(R.string.cd_open_browser),
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Browser")
+                    }
                 }
-                Spacer(modifier = Modifier.width(8.dp))
+
                 Button(
                     onClick = onDownload,
                     enabled = !isDownloadBusy,
@@ -296,8 +336,8 @@ private fun StreamItemCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     val actionLabel = when (stream.format) {
-                        com.example.shield.StreamFormat.M3U8 -> "Download HLS"
-                        com.example.shield.StreamFormat.MPD -> "Download DASH"
+                        StreamFormat.M3U8 -> "HLS"
+                        StreamFormat.MPD -> "DASH"
                         else -> "Save ${stream.format.extension.uppercase()}"
                     }
                     Text(actionLabel)

@@ -1,5 +1,7 @@
 package com.example
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -24,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,6 +34,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.BrowserViewModel
 import com.example.ui.components.BrowserStartScreen
 import com.example.ui.components.BrowserTopBar
+import com.example.ui.components.HlsQualityDialog
 import com.example.ui.components.MediaStreamsSheet
 import com.example.ui.components.SavedSitesSheet
 import com.example.ui.components.ShieldControlSheet
@@ -57,6 +61,7 @@ fun StreamShieldApp(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val savedSites by viewModel.savedSites.collectAsStateWithLifecycle()
     val pendingCommand by viewModel.pendingCommand.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -95,6 +100,32 @@ fun StreamShieldApp(
             viewModel.submitUrl(text)
         } else {
             viewModel.showMessage("Clipboard is empty. Copy a streaming URL first.")
+        }
+    }
+
+    val openUrlExternally: (String) -> Unit = { targetUrl ->
+        runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }.onFailure {
+            viewModel.showMessage("No external browser found to open link")
+        }
+    }
+
+    val shareUrlToApps: (String) -> Unit = { targetUrl ->
+        runCatching {
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, targetUrl)
+            }
+            val chooser = Intent.createChooser(sendIntent, "Send link to FDM / ADM / App").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+        }.onFailure {
+            viewModel.showMessage("Unable to open share sheet")
         }
     }
 
@@ -210,10 +241,19 @@ fun StreamShieldApp(
             MediaStreamsSheet(
                 streams = state.capturedStreams,
                 downloadState = state.downloadState,
+                isInspectingQualities = state.isInspectingQualities,
                 onDismiss = { showMediaSheet = false },
                 onDownloadStream = { stream ->
                     showMediaSheet = false
-                    viewModel.downloadStream(stream)
+                    viewModel.requestStreamDownload(stream)
+                },
+                onOpenInBrowser = { stream ->
+                    showMediaSheet = false
+                    openUrlExternally(stream.url)
+                },
+                onShareStream = { stream ->
+                    showMediaSheet = false
+                    shareUrlToApps(stream.url)
                 },
                 onCopyStreamUrl = { stream ->
                     clipboardManager.setText(AnnotatedString(stream.url))
@@ -221,6 +261,19 @@ fun StreamShieldApp(
                     viewModel.showMessage("Stream URL copied to clipboard")
                 },
                 onClearStreams = viewModel::clearCapturedStreams,
+            )
+        }
+
+        state.pendingHlsChoice?.let { choice ->
+            HlsQualityDialog(
+                choice = choice,
+                onSelectVariant = viewModel::downloadSelectedVariant,
+                onCopyVariant = { variant ->
+                    clipboardManager.setText(AnnotatedString(variant.url))
+                    viewModel.dismissQualityPicker()
+                    viewModel.showMessage("Variant stream URL copied to clipboard")
+                },
+                onDismiss = viewModel::dismissQualityPicker,
             )
         }
 

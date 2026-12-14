@@ -35,6 +35,46 @@ class StreamDownloader(
         .followRedirects(true)
         .build()
 
+    suspend fun inspectHlsVariants(
+        manifestUrl: String,
+        refererUrl: String?,
+    ): Result<List<HlsVariant>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val playlistText = downloadText(manifestUrl, refererUrl)
+            parseHlsVariants(manifestUrl, playlistText)
+        }
+    }
+
+    fun parseHlsVariants(baseUrl: String, playlistText: String): List<HlsVariant> {
+        if (!playlistText.contains("#EXT-X-STREAM-INF")) return emptyList()
+        val lines = playlistText.lineSequence().map { it.trim() }.toList()
+        val rawVariants = mutableListOf<HlsVariant>()
+        var pendingAttrs: Map<String, String>? = null
+
+        for (line in lines) {
+            if (line.startsWith("#EXT-X-STREAM-INF:")) {
+                pendingAttrs = parseTagAttributes(line.substringAfter(":"))
+            } else if (pendingAttrs != null && line.isNotEmpty() && !line.startsWith("#")) {
+                val bandwidth = pendingAttrs["BANDWIDTH"]?.toLongOrNull() ?: 0L
+                val resolution = pendingAttrs["RESOLUTION"]?.takeIf { it.isNotBlank() }
+                rawVariants.add(
+                    HlsVariant(
+                        url = resolveUrl(baseUrl, line),
+                        resolution = resolution,
+                        bandwidthBps = bandwidth,
+                    ),
+                )
+                pendingAttrs = null
+            }
+        }
+
+        if (rawVariants.isEmpty()) return emptyList()
+        val sorted = rawVariants.distinctBy { it.url }.sortedBy { it.bandwidthBps }
+        return sorted.mapIndexed { index, variant ->
+            variant.copy(isLowestSize = index == 0)
+        }
+    }
+
     suspend fun downloadMedia(
         url: String,
         refererUrl: String?,
@@ -111,9 +151,10 @@ class StreamDownloader(
         var activeUrl = manifestUrl
         var playlistText = downloadText(activeUrl, refererUrl)
 
-        // Resolve master playlist to highest-bandwidth variant
+        // If a master playlist is passed directly, pick lowest-bandwidth variant by default or best?
+        // Note: UI calls inspectHlsVariants first so user chooses exact quality; fallback picks lowest-bandwidth if multiple exist.
         if (playlistText.contains("#EXT-X-STREAM-INF")) {
-            val variantUrl = pickBestHlsVariant(activeUrl, playlistText)
+            val variantUrl = pickLowestHlsVariant(activeUrl, playlistText)
                 ?: throw IOException("No playable HLS variant found in master playlist")
             activeUrl = variantUrl
             playlistText = downloadText(activeUrl, refererUrl)
@@ -440,25 +481,8 @@ class StreamDownloader(
         }
     }
 
-    private fun pickBestHlsVariant(baseUrl: String, masterPlaylist: String): String? {
-        val lines = masterPlaylist.lineSequence().map { it.trim() }.toList()
-        var bestBandwidth = -1L
-        var bestUrl: String? = null
-        var pendingBandwidth: Long? = null
-
-        for (line in lines) {
-            if (line.startsWith("#EXT-X-STREAM-INF:")) {
-                val attrs = parseTagAttributes(line.substringAfter(":"))
-                pendingBandwidth = attrs["BANDWIDTH"]?.toLongOrNull() ?: 0L
-            } else if (pendingBandwidth != null && line.isNotEmpty() && !line.startsWith("#")) {
-                if (pendingBandwidth > bestBandwidth) {
-                    bestBandwidth = pendingBandwidth
-                    bestUrl = resolveUrl(baseUrl, line)
-                }
-                pendingBandwidth = null
-            }
-        }
-        return bestUrl
+    private fun pickLowestHlsVariant(baseUrl: String, masterPlaylist: String): String? {
+        return parseHlsVariants(baseUrl, masterPlaylist).firstOrNull()?.url
     }
 
     private fun parseTagAttributes(raw: String): Map<String, String> {
