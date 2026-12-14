@@ -3,6 +3,7 @@ package com.example.ui.components
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,7 +23,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.ContentPasteGo
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Tune
@@ -30,10 +34,12 @@ import androidx.compose.material.icons.rounded.VideoFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,8 +51,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.SavedSiteEntity
 import com.example.ui.theme.BorderSubtle
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.ElectricBlue
@@ -55,12 +63,17 @@ import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.ShieldIndigo
 import com.example.ui.theme.SlateSurface
 import com.example.ui.theme.SlateSurfaceElevated
+import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
 @Composable
 fun BrowserStartScreen(
+    savedSites: List<SavedSiteEntity>,
     onPasteAndGo: () -> Unit,
+    onOpenSavedSites: () -> Unit,
+    onOpenSite: (SavedSiteEntity) -> Unit,
+    onDeleteSite: (Long) -> Unit,
     onOpenShieldSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -84,7 +97,7 @@ fun BrowserStartScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (isWide) 220.dp else 188.dp)
+                    .height(if (isWide) 210.dp else 176.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .border(1.dp, BorderSubtle, RoundedCornerShape(20.dp)),
             ) {
@@ -127,7 +140,7 @@ fun BrowserStartScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "SHIELD ARMED",
+                            text = "SHIELD ARMED • LOCAL VAULT",
                             style = MaterialTheme.typography.labelSmall,
                             color = CyberCyan,
                         )
@@ -139,19 +152,19 @@ fun BrowserStartScreen(
                         color = TextPrimary,
                     )
                     Text(
-                        text = "Paste any streaming link above to browse with domain lock, ad filtering, and stream capture.",
+                        text = "Save favorite websites locally and download MP4, WebM, MKV, HLS (.m3u8), or DASH (.mpd) videos.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary,
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             // Primary actions row
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Button(
                     onClick = onPasteAndGo,
@@ -178,6 +191,27 @@ fun BrowserStartScreen(
                 }
 
                 OutlinedButton(
+                    onClick = onOpenSavedSites,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .height(50.dp)
+                        .testTag("home_saved_sites_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Bookmarks,
+                        contentDescription = null,
+                        tint = CyberCyan,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Saved",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = TextPrimary,
+                    )
+                }
+
+                OutlinedButton(
                     onClick = onOpenShieldSettings,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
@@ -186,16 +220,87 @@ fun BrowserStartScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Tune,
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.cd_shield_status),
                         tint = CyberCyan,
                         modifier = Modifier.size(18.dp),
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Filters",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = TextPrimary,
-                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Saved Websites Section (Local-Only Room)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "SAVED WEBSITES (${savedSites.size})",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = CyberCyan,
+                )
+                TextButton(
+                    onClick = onOpenSavedSites,
+                    modifier = Modifier.testTag("manage_saved_sites_button"),
+                ) {
+                    Text("Manage", color = TextSecondary)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            if (savedSites.isEmpty()) {
+                Surface(
+                    color = SlateSurface,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, BorderSubtle, RoundedCornerShape(16.dp))
+                        .clickable(onClick = onOpenSavedSites),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(SlateSurfaceElevated),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Bookmark,
+                                contentDescription = null,
+                                tint = CyberCyan,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "No saved websites yet",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = TextPrimary,
+                            )
+                            Text(
+                                text = "Tap the bookmark icon while visiting any site—or tap here to add a link locally.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary,
+                            )
+                        }
+                    }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    savedSites.take(5).forEach { site ->
+                        SavedSiteHomeRow(
+                            site = site,
+                            onClick = { onOpenSite(site) },
+                            onDelete = { onDeleteSite(site.id) },
+                        )
+                    }
                 }
             }
 
@@ -227,8 +332,8 @@ fun BrowserStartScreen(
                 ),
                 Triple(
                     Icons.Rounded.VideoFile,
-                    "Media Stream Sniffer",
-                    "Captures .mp4, .webm, .m3u8, and .mpd URLs for direct save or one-tap copy.",
+                    "All-Format Video Downloader",
+                    "Captures & downloads MP4, WebM, MKV, MOV, AVI, HLS (.m3u8), and DASH (.mpd) streams.",
                 ),
             )
 
@@ -261,6 +366,73 @@ fun BrowserStartScreen(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedSiteHomeRow(
+    site: SavedSiteEntity,
+    onClick: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Surface(
+        color = SlateSurface,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, BorderSubtle, RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .testTag("saved_site_home_item"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(ShieldIndigo.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Bookmark,
+                    contentDescription = null,
+                    tint = CyberCyan,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = site.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = site.url,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier.size(44.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.DeleteOutline,
+                    contentDescription = stringResource(R.string.cd_delete_saved_site),
+                    tint = TextSecondary,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }

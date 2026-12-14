@@ -22,6 +22,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPasteGo
 import androidx.compose.material.icons.rounded.Home
@@ -75,6 +78,8 @@ fun BrowserTopBar(
     lockedRootDomain: String?,
     domainLockEnabled: Boolean,
     hasLoadedPage: Boolean,
+    isCurrentSiteSaved: Boolean,
+    savedSiteCount: Int,
     canGoBack: Boolean,
     canGoForward: Boolean,
     progress: Int,
@@ -84,6 +89,8 @@ fun BrowserTopBar(
     onUrlInputChanged: (String) -> Unit,
     onSubmitUrl: () -> Unit,
     onPasteAndGo: () -> Unit,
+    onToggleBookmark: () -> Unit,
+    onOpenSavedSitesSheet: () -> Unit,
     onBackClick: () -> Unit,
     onForwardClick: () -> Unit,
     onReloadClick: () -> Unit,
@@ -222,7 +229,37 @@ fun BrowserTopBar(
                     }
                 }
 
-                Spacer(modifier = Modifier.width(4.dp))
+                Spacer(modifier = Modifier.width(2.dp))
+
+                IconButton(
+                    onClick = onOpenSavedSitesSheet,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("saved_sites_button"),
+                ) {
+                    BadgedBox(
+                        badge = {
+                            if (savedSiteCount > 0) {
+                                Badge(
+                                    containerColor = SlateSurfaceHighlight,
+                                    contentColor = CyberCyan,
+                                ) {
+                                    Text(
+                                        text = savedSiteCount.toString(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
+                                }
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Bookmarks,
+                            contentDescription = stringResource(R.string.cd_saved_sites),
+                            tint = if (savedSiteCount > 0) TextPrimary else TextSecondary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
 
                 IconButton(
                     onClick = onOpenMediaSheet,
@@ -249,7 +286,7 @@ fun BrowserTopBar(
                             imageVector = Icons.Rounded.VideoFile,
                             contentDescription = stringResource(R.string.cd_media_streams),
                             tint = if (capturedStreamCount > 0) CyberCyan else TextSecondary,
-                            modifier = Modifier.size(21.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
@@ -262,7 +299,7 @@ fun BrowserTopBar(
                         .background(ShieldIndigo.copy(alpha = 0.45f))
                         .border(1.dp, ElectricBlue.copy(alpha = 0.85f), RoundedCornerShape(10.dp))
                         .clickable(onClick = onOpenShieldSheet)
-                        .padding(horizontal = 9.dp, vertical = 7.dp)
+                        .padding(horizontal = 8.dp, vertical = 7.dp)
                         .testTag("shield_badge_button"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -270,9 +307,9 @@ fun BrowserTopBar(
                         imageVector = Icons.Rounded.Shield,
                         contentDescription = stringResource(R.string.cd_shield_status),
                         tint = CyberCyan,
-                        modifier = Modifier.size(15.dp),
+                        modifier = Modifier.size(14.dp),
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(3.dp))
                     Text(
                         text = blockedCount.toString(),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
@@ -281,7 +318,7 @@ fun BrowserTopBar(
                 }
             }
 
-            // Secondary Domain Lock & Quick Nav Strip when a site is active
+            // Secondary Domain Lock, Bookmark & Quick Nav Strip when a site is active
             AnimatedVisibility(visible = hasLoadedPage) {
                 Row(
                     modifier = Modifier
@@ -320,9 +357,13 @@ fun BrowserTopBar(
                     }
 
                     if (downloadState.isDownloading) {
-                        val pct = downloadState.progressFraction?.let { "${(it * 100).toInt()}%" } ?: "..."
+                        val statusText = when {
+                            downloadState.statusDetail.isNotBlank() -> downloadState.statusDetail
+                            downloadState.progressFraction != null -> "${(downloadState.progressFraction * 100).toInt()}%"
+                            else -> "DL..."
+                        }
                         Text(
-                            text = "DL $pct",
+                            text = statusText,
                             style = MaterialTheme.typography.labelSmall,
                             color = CyberCyan,
                             modifier = Modifier
@@ -330,10 +371,27 @@ fun BrowserTopBar(
                                 .background(ShieldIndigo.copy(alpha = 0.5f))
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = onToggleBookmark,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .testTag("bookmark_toggle_button"),
+                        ) {
+                            Icon(
+                                imageVector = if (isCurrentSiteSaved) {
+                                    Icons.Rounded.Bookmark
+                                } else {
+                                    Icons.Rounded.BookmarkBorder
+                                },
+                                contentDescription = stringResource(R.string.cd_bookmark_toggle),
+                                tint = if (isCurrentSiteSaved) CyberCyan else TextSecondary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                         IconButton(
                             onClick = onForwardClick,
                             enabled = canGoForward,

@@ -33,13 +33,13 @@ import java.io.ByteArrayInputStream
 
 private class StreamShieldJsBridge(
     private val mainHandler: Handler,
-    private val onCaptured: (url: String, sourceTag: String) -> Unit,
+    private val onCaptured: (url: String, sourceTag: String, mimeHint: String) -> Unit,
 ) {
     @JavascriptInterface
-    fun onMediaCaptured(url: String?, sourceTag: String?) {
+    fun onMediaCaptured(url: String?, sourceTag: String?, mimeHint: String?) {
         if (url.isNullOrBlank()) return
         mainHandler.post {
-            onCaptured(url, sourceTag ?: "DOM scanner")
+            onCaptured(url, sourceTag ?: "DOM scanner", mimeHint.orEmpty())
         }
     }
 }
@@ -61,7 +61,8 @@ fun ShieldWebView(
         isLoading: Boolean,
     ) -> Unit,
     onBlockedEvent: (url: String, reason: BlockReason) -> Unit,
-    onMediaCaptured: (url: String, sourceTag: String) -> Unit,
+    onMediaCaptured: (url: String, sourceTag: String, mimeHint: String) -> Unit,
+    onDownloadRequested: (url: String, mimeType: String) -> Unit,
     onCustomViewChanged: (View?, WebChromeClient.CustomViewCallback?) -> Unit,
 ) {
     val context = LocalContext.current
@@ -73,6 +74,7 @@ fun ShieldWebView(
     val latestOnPageState by rememberUpdatedState(onPageStateChanged)
     val latestOnBlocked by rememberUpdatedState(onBlockedEvent)
     val latestOnMedia by rememberUpdatedState(onMediaCaptured)
+    val latestOnDownload by rememberUpdatedState(onDownloadRequested)
     val latestOnCustomView by rememberUpdatedState(onCustomViewChanged)
 
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -131,11 +133,17 @@ fun ShieldWebView(
                 }
 
                 addJavascriptInterface(
-                    StreamShieldJsBridge(mainHandler) { url, sourceTag ->
-                        latestOnMedia(url, sourceTag)
+                    StreamShieldJsBridge(mainHandler) { url, sourceTag, mimeHint ->
+                        latestOnMedia(url, sourceTag, mimeHint)
                     },
                     "StreamShieldBridge",
                 )
+
+                setDownloadListener { url, _, _, mimetype, _ ->
+                    if (!url.isNullOrBlank() && AdBlockEngine.isHttpOrHttps(url)) {
+                        latestOnDownload(url, mimetype.orEmpty())
+                    }
+                }
 
                 webViewClient = object : WebViewClient() {
                     private fun injectShieldScript(view: WebView?) {
@@ -189,9 +197,16 @@ fun ShieldWebView(
                         val url = request?.url?.toString().orEmpty()
                         if (url.isBlank()) return null
 
-                        if (AdBlockEngine.detectStreamFormat(url) != null) {
+                        val acceptHeader = request?.requestHeaders?.get("Accept").orEmpty()
+                        val mimeHint = if (acceptHeader.contains("video/", ignoreCase = true)) {
+                            "video/*"
+                        } else {
+                            ""
+                        }
+
+                        if (AdBlockEngine.detectStreamFormat(url, mimeHint) != null) {
                             mainHandler.post {
-                                latestOnMedia(url, "Network intercept")
+                                latestOnMedia(url, "Network intercept", mimeHint)
                             }
                         }
 

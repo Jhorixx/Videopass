@@ -10,7 +10,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -33,6 +32,7 @@ import com.example.ui.BrowserViewModel
 import com.example.ui.components.BrowserStartScreen
 import com.example.ui.components.BrowserTopBar
 import com.example.ui.components.MediaStreamsSheet
+import com.example.ui.components.SavedSitesSheet
 import com.example.ui.components.ShieldControlSheet
 import com.example.ui.components.ShieldWebView
 import com.example.ui.theme.ObsidianBg
@@ -55,13 +55,19 @@ fun StreamShieldApp(
     viewModel: BrowserViewModel = viewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val savedSites by viewModel.savedSites.collectAsStateWithLifecycle()
     val pendingCommand by viewModel.pendingCommand.collectAsStateWithLifecycle()
     @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }
 
+    val isCurrentSiteSaved = remember(savedSites, state.activeUrl) {
+        state.activeUrl.isNotBlank() && savedSites.any { it.url == state.activeUrl }
+    }
+
     var showMediaSheet by remember { mutableStateOf(false) }
     var showShieldSheet by remember { mutableStateOf(false) }
+    var showSavedSitesSheet by remember { mutableStateOf(false) }
     var customVideoView by remember { mutableStateOf<View?>(null) }
     var customViewCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
 
@@ -112,6 +118,8 @@ fun StreamShieldApp(
                     lockedRootDomain = state.lockedRootDomain,
                     domainLockEnabled = state.settings.domainLockEnabled,
                     hasLoadedPage = state.hasLoadedPage,
+                    isCurrentSiteSaved = isCurrentSiteSaved,
+                    savedSiteCount = savedSites.size,
                     canGoBack = state.canGoBack,
                     canGoForward = state.canGoForward,
                     progress = state.progress,
@@ -121,6 +129,8 @@ fun StreamShieldApp(
                     onUrlInputChanged = viewModel::onUrlInputChanged,
                     onSubmitUrl = { viewModel.submitUrl() },
                     onPasteAndGo = handlePasteAndGo,
+                    onToggleBookmark = viewModel::toggleBookmarkCurrentSite,
+                    onOpenSavedSitesSheet = { showSavedSitesSheet = true },
                     onBackClick = viewModel::goBack,
                     onForwardClick = viewModel::goForward,
                     onReloadClick = viewModel::reload,
@@ -136,7 +146,6 @@ fun StreamShieldApp(
                     .padding(innerPadding)
                     .navigationBarsPadding(),
             ) {
-                // Keep ShieldWebView mounted so WebView commands execute cleanly on URL submit
                 ShieldWebView(
                     modifier = Modifier.fillMaxSize(),
                     lockedRootDomain = state.lockedRootDomain,
@@ -147,6 +156,7 @@ fun StreamShieldApp(
                     onPageStateChanged = viewModel::onPageStateChanged,
                     onBlockedEvent = viewModel::recordBlockedEvent,
                     onMediaCaptured = viewModel::onMediaCaptured,
+                    onDownloadRequested = viewModel::onWebViewDownloadRequested,
                     onCustomViewChanged = { view, callback ->
                         customVideoView = view
                         customViewCallback = callback
@@ -155,7 +165,11 @@ fun StreamShieldApp(
 
                 if (!state.hasLoadedPage) {
                     BrowserStartScreen(
+                        savedSites = savedSites,
                         onPasteAndGo = handlePasteAndGo,
+                        onOpenSavedSites = { showSavedSitesSheet = true },
+                        onOpenSite = viewModel::openSavedSite,
+                        onDeleteSite = viewModel::deleteSavedSite,
                         onOpenShieldSettings = { showShieldSheet = true },
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -176,6 +190,22 @@ fun StreamShieldApp(
             )
         }
 
+        if (showSavedSitesSheet) {
+            SavedSitesSheet(
+                savedSites = savedSites,
+                hasLoadedPage = state.hasLoadedPage,
+                isCurrentSiteSaved = isCurrentSiteSaved,
+                onSaveCurrentSite = viewModel::toggleBookmarkCurrentSite,
+                onSaveCustomSite = viewModel::saveCustomSite,
+                onOpenSite = { site ->
+                    showSavedSitesSheet = false
+                    viewModel.openSavedSite(site)
+                },
+                onDeleteSite = viewModel::deleteSavedSite,
+                onDismiss = { showSavedSitesSheet = false },
+            )
+        }
+
         if (showMediaSheet) {
             MediaStreamsSheet(
                 streams = state.capturedStreams,
@@ -183,7 +213,7 @@ fun StreamShieldApp(
                 onDismiss = { showMediaSheet = false },
                 onDownloadStream = { stream ->
                     showMediaSheet = false
-                    viewModel.downloadDirectMedia(stream)
+                    viewModel.downloadStream(stream)
                 },
                 onCopyStreamUrl = { stream ->
                     clipboardManager.setText(AnnotatedString(stream.url))

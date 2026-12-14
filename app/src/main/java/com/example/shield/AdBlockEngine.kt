@@ -1,6 +1,6 @@
 package com.example.shield
 
-import android.net.Uri
+import java.net.URI
 import java.util.Locale
 
 object AdBlockEngine {
@@ -41,13 +41,18 @@ object AdBlockEngine {
     )
 
     private val mediaUrlRegex = Regex(
-        """\.(mp4|m3u8|mpd|webm)(\?.*|#.*|$)""",
+        """\.(mp4|m3u8|mpd|webm|mkv|mov|avi|m4v|3gp|flv|ogv)(\?.*|#.*|$)""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private val mimeQueryHintRegex = Regex(
+        """[?&](mime|content_type|type)=video(%2F|/)([a-z0-9.+-]+)""",
         RegexOption.IGNORE_CASE,
     )
 
     fun normalizeUserUrl(rawInput: String): String? {
         val trimmed = rawInput.trim()
-        if (trimmed.isEmpty()) return null
+        if (trimmed.isEmpty() || trimmed.any { it.isWhitespace() }) return null
         val withScheme = if (
             trimmed.startsWith("http://", ignoreCase = true) ||
             trimmed.startsWith("https://", ignoreCase = true)
@@ -56,7 +61,7 @@ object AdBlockEngine {
         } else {
             "https://$trimmed"
         }
-        val uri = runCatching { Uri.parse(withScheme) }.getOrNull() ?: return null
+        val uri = runCatching { URI(withScheme) }.getOrNull() ?: return null
         val host = uri.host?.trim().orEmpty()
         if (host.isEmpty() || (!host.contains('.') && host != "localhost")) return null
         return withScheme
@@ -74,13 +79,18 @@ object AdBlockEngine {
         }
     }
 
+    fun extractRootDomainFromUrl(url: String): String {
+        val host = runCatching { URI(url).host }.getOrNull().orEmpty()
+        return if (host.isNotBlank()) extractRootDomain(host) else url
+    }
+
     fun isHttpOrHttps(url: String): Boolean {
         val lower = url.lowercase(Locale.US).trim()
         return lower.startsWith("http://") || lower.startsWith("https://")
     }
 
     fun isSameRootDomain(url: String, lockedRootDomain: String): Boolean {
-        val host = runCatching { Uri.parse(url).host }.getOrNull() ?: return false
+        val host = runCatching { URI(url).host }.getOrNull() ?: return false
         return extractRootDomain(host) == lockedRootDomain.lowercase(Locale.US)
     }
 
@@ -88,14 +98,57 @@ object AdBlockEngine {
         return adDomainPatterns.any { it.matches(url) }
     }
 
-    fun detectStreamFormat(url: String): StreamFormat? {
-        val match = mediaUrlRegex.find(url) ?: return null
-        return when (match.groupValues[1].lowercase(Locale.US)) {
-            "mp4" -> StreamFormat.MP4
-            "webm" -> StreamFormat.WEBM
-            "m3u8" -> StreamFormat.M3U8
-            "mpd" -> StreamFormat.MPD
-            else -> null
+    fun detectStreamFormat(url: String, mimeHint: String? = null): StreamFormat? {
+        if (!isHttpOrHttps(url)) return null
+
+        val match = mediaUrlRegex.find(url)
+        if (match != null) {
+            return when (match.groupValues[1].lowercase(Locale.US)) {
+                "mp4" -> StreamFormat.MP4
+                "webm" -> StreamFormat.WEBM
+                "mkv" -> StreamFormat.MKV
+                "mov" -> StreamFormat.MOV
+                "avi" -> StreamFormat.AVI
+                "m4v" -> StreamFormat.M4V
+                "3gp" -> StreamFormat.THREE_GP
+                "flv" -> StreamFormat.FLV
+                "ogv" -> StreamFormat.OGV
+                "m3u8" -> StreamFormat.M3U8
+                "mpd" -> StreamFormat.MPD
+                else -> StreamFormat.GENERIC_VIDEO
+            }
+        }
+
+        val normalizedMime = mimeHint?.lowercase(Locale.US)?.substringBefore(';')?.trim().orEmpty()
+        if (normalizedMime.isNotEmpty()) {
+            formatFromMimeType(normalizedMime)?.let { return it }
+        }
+
+        val queryMimeMatch = mimeQueryHintRegex.find(url)
+        if (queryMimeMatch != null) {
+            val subtype = queryMimeMatch.groupValues[3].lowercase(Locale.US)
+            return formatFromMimeType("video/$subtype") ?: StreamFormat.GENERIC_VIDEO
+        }
+
+        return null
+    }
+
+    fun formatFromMimeType(mimeType: String): StreamFormat? {
+        val clean = mimeType.lowercase(Locale.US).substringBefore(';').trim()
+        return when (clean) {
+            "video/mp4" -> StreamFormat.MP4
+            "video/webm" -> StreamFormat.WEBM
+            "video/x-matroska", "video/mkv" -> StreamFormat.MKV
+            "video/quicktime" -> StreamFormat.MOV
+            "video/x-msvideo", "video/avi" -> StreamFormat.AVI
+            "video/x-m4v" -> StreamFormat.M4V
+            "video/3gpp" -> StreamFormat.THREE_GP
+            "video/x-flv" -> StreamFormat.FLV
+            "video/ogg" -> StreamFormat.OGV
+            "video/mp2t" -> StreamFormat.TS
+            "application/vnd.apple.mpegurl", "application/x-mpegurl", "audio/mpegurl" -> StreamFormat.M3U8
+            "application/dash+xml" -> StreamFormat.MPD
+            else -> if (clean.startsWith("video/")) StreamFormat.GENERIC_VIDEO else null
         }
     }
 
@@ -181,23 +234,66 @@ object AdBlockEngine {
           $overlayCleaner
 
           const reported = window.__streamShieldReported || (window.__streamShieldReported = new Set());
-          function reportMedia(url, sourceTag) {
-            if (!url || reported.has(url)) return;
-            if (!/\.(mp4|m3u8|mpd|webm)(\?|#|$)/i.test(url)) return;
+          const mediaRegex = /\.(mp4|m3u8|mpd|webm|mkv|mov|avi|m4v|3gp|flv|ogv)(\?|#|$)/i;
+          const mimeHintRegex = /[?&](mime|content_type|type)=video(%2F|\/)/i;
+
+          function reportMedia(url, sourceTag, mimeHint) {
+            if (!url || typeof url !== 'string') return;
+            if (!/^https?:\/\//i.test(url)) return;
+            if (reported.has(url)) return;
+            const looksLikeVideo = mediaRegex.test(url) || mimeHintRegex.test(url) || (mimeHint && /^video\//i.test(mimeHint));
+            if (!looksLikeVideo) return;
             reported.add(url);
             if (window.StreamShieldBridge && window.StreamShieldBridge.onMediaCaptured) {
-              window.StreamShieldBridge.onMediaCaptured(url, sourceTag);
+              window.StreamShieldBridge.onMediaCaptured(url, sourceTag, mimeHint || '');
+            }
+          }
+
+          if (!window.__streamShieldHooksInstalled) {
+            window.__streamShieldHooksInstalled = true;
+            if (window.fetch) {
+              const origFetch = window.fetch;
+              window.fetch = function() {
+                try {
+                  const arg = arguments[0];
+                  const reqUrl = (typeof arg === 'string') ? arg : (arg && arg.url ? arg.url : '');
+                  if (reqUrl) reportMedia(reqUrl, 'Fetch API', '');
+                } catch (e) {}
+                return origFetch.apply(this, arguments).then(function(resp) {
+                  try {
+                    const ct = resp && resp.headers ? (resp.headers.get('content-type') || '') : '';
+                    if (ct && (/^video\//i.test(ct) || /mpegurl|dash\+xml/i.test(ct)) && resp.url) {
+                      reportMedia(resp.url, 'Fetch response', ct);
+                    }
+                  } catch (e) {}
+                  return resp;
+                });
+              };
+            }
+
+            if (window.XMLHttpRequest) {
+              const origOpen = XMLHttpRequest.prototype.open;
+              XMLHttpRequest.prototype.open = function(method, url) {
+                try {
+                  if (url) {
+                    const absUrl = new URL(url, window.location.href).href;
+                    reportMedia(absUrl, 'XHR request', '');
+                  }
+                } catch (e) {}
+                return origOpen.apply(this, arguments);
+              };
             }
           }
 
           function scanMedia() {
             document.querySelectorAll('video, source').forEach(el => {
-              if (el.src) reportMedia(el.src, 'DOM <' + el.tagName.toLowerCase() + '>');
-              if (el.currentSrc) reportMedia(el.currentSrc, 'DOM player');
+              const typeAttr = el.getAttribute ? (el.getAttribute('type') || '') : '';
+              if (el.src) reportMedia(el.src, 'DOM <' + el.tagName.toLowerCase() + '>', typeAttr);
+              if (el.currentSrc) reportMedia(el.currentSrc, 'DOM player', typeAttr);
             });
             if (window.performance && performance.getEntriesByType) {
               performance.getEntriesByType('resource').forEach(entry => {
-                if (entry.name) reportMedia(entry.name, 'Performance API');
+                if (entry.name) reportMedia(entry.name, 'Performance API', '');
               });
             }
           }

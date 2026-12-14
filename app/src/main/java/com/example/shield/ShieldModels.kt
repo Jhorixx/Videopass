@@ -2,13 +2,23 @@ package com.example.shield
 
 enum class StreamFormat(
     val label: String,
-    val isDirectDownload: Boolean,
     val extension: String,
+    val mimeType: String,
+    val isStreamManifest: Boolean,
 ) {
-    MP4("MP4 Video", true, "mp4"),
-    WEBM("WebM Video", true, "webm"),
-    M3U8("HLS Playlist (.m3u8)", false, "m3u8"),
-    MPD("DASH Manifest (.mpd)", false, "mpd"),
+    MP4("MP4 Video", "mp4", "video/mp4", false),
+    WEBM("WebM Video", "webm", "video/webm", false),
+    MKV("Matroska (.mkv)", "mkv", "video/x-matroska", false),
+    MOV("QuickTime (.mov)", "mov", "video/quicktime", false),
+    AVI("AVI Video (.avi)", "avi", "video/x-msvideo", false),
+    M4V("M4V Video (.m4v)", "m4v", "video/x-m4v", false),
+    THREE_GP("3GP Video (.3gp)", "3gp", "video/3gpp", false),
+    FLV("Flash Video (.flv)", "flv", "video/x-flv", false),
+    OGV("Ogg Video (.ogv)", "ogv", "video/ogg", false),
+    TS("MPEG-TS (.ts)", "ts", "video/mp2t", false),
+    M3U8("HLS Stream (.m3u8)", "ts", "video/mp2t", true),
+    MPD("DASH Stream (.mpd)", "mp4", "video/mp4", true),
+    GENERIC_VIDEO("Video Stream", "mp4", "video/mp4", false),
 }
 
 data class CapturedStream(
@@ -45,4 +55,5 @@ data class DownloadState(
     val progressFraction: Float? = null,
     val bytesDownloaded: Long = 0L,
     val totalBytes: Long = -1L,
+    val statusDetail: String = "",
 )

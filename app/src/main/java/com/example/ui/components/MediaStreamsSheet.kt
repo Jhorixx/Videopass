@@ -83,7 +83,7 @@ fun MediaStreamsSheet(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "Detected Media Streams",
+                        text = "Detected Video Streams",
                         style = MaterialTheme.typography.titleLarge,
                         color = TextPrimary,
                     )
@@ -126,8 +126,13 @@ fun MediaStreamsSheet(
                         } else {
                             ""
                         }
+                        val detailSuffix = if (downloadState.statusDetail.isNotBlank()) {
+                            " • ${downloadState.statusDetail}"
+                        } else {
+                            ""
+                        }
                         Text(
-                            text = "Downloading ${downloadState.fileName} ($sizeText$totalText)",
+                            text = "Downloading ${downloadState.fileName} ($sizeText$totalText$detailSuffix)",
                             style = MaterialTheme.typography.bodySmall,
                             color = CyberCyan,
                         )
@@ -175,13 +180,13 @@ fun MediaStreamsSheet(
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "No .mp4, .webm, .m3u8, or .mpd stream detected yet.",
+                            text = "No video streams detected yet.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextPrimary,
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Start playing the video on the page to capture its stream URL.",
+                            text = "Play any video (MP4, WebM, MKV, MOV, HLS .m3u8, or DASH .mpd) on the page to capture and download it.",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary,
                         )
@@ -231,7 +236,7 @@ private fun StreamItemCard(
                 Text(
                     text = stream.format.label,
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (stream.format.isDirectDownload) ElectricBlue else CyberCyan,
+                    color = if (stream.format.isStreamManifest) CyberCyan else ElectricBlue,
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
                         .background(SlateSurfaceHighlight)
@@ -260,57 +265,42 @@ private fun StreamItemCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
             ) {
-                if (stream.format.isDirectDownload) {
-                    OutlinedButton(
-                        onClick = onCopy,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.testTag("copy_stream_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ContentCopy,
-                            contentDescription = stringResource(R.string.cd_copy_stream),
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Copy")
+                OutlinedButton(
+                    onClick = onCopy,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.testTag("copy_stream_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ContentCopy,
+                        contentDescription = stringResource(R.string.cd_copy_stream),
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Copy")
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(
+                    onClick = onDownload,
+                    enabled = !isDownloadBusy,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ElectricBlue,
+                        contentColor = TextPrimary,
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.testTag("download_stream_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Download,
+                        contentDescription = stringResource(R.string.cd_download_stream),
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    val actionLabel = when (stream.format) {
+                        com.example.shield.StreamFormat.M3U8 -> "Download HLS"
+                        com.example.shield.StreamFormat.MPD -> "Download DASH"
+                        else -> "Save ${stream.format.extension.uppercase()}"
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(
-                        onClick = onDownload,
-                        enabled = !isDownloadBusy,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = ElectricBlue,
-                            contentColor = TextPrimary,
-                        ),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.testTag("download_stream_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Download,
-                            contentDescription = stringResource(R.string.cd_download_stream),
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Save ${stream.format.extension.uppercase()}")
-                    }
-                } else {
-                    Button(
-                        onClick = onCopy,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = ShieldIndigo,
-                            contentColor = CyberCyan,
-                        ),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.testTag("copy_stream_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ContentCopy,
-                            contentDescription = stringResource(R.string.cd_copy_stream),
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Copy Stream URL")
-                    }
+                    Text(actionLabel)
                 }
             }
         }
